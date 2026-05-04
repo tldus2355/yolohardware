@@ -42,17 +42,20 @@ wire [31:0] line1_pix = line1[col];
 
 wire [31:0] r0_n0 = (col < 2) ? 32'd0 : r0_c1;
 wire [31:0] r0_n1 = (col < 1) ? 32'd0 : r0_c2;
-wire [31:0] r0_n2 = line0_pix;
+wire [31:0] r0_n2 = (row < 2) ? 32'd0 : line0_pix;
 
 wire [31:0] r1_n0 = (col < 2) ? 32'd0 : r1_c1;
 wire [31:0] r1_n1 = (col < 1) ? 32'd0 : r1_c2;
-wire [31:0] r1_n2 = line1_pix;
+wire [31:0] r1_n2 = (row < 1) ? 32'd0 : line1_pix;
 
 wire [31:0] r2_n0 = (col < 2) ? 32'd0 : r2_c1;
 wire [31:0] r2_n1 = (col < 1) ? 32'd0 : r2_c2;
 wire [31:0] r2_n2 = in_data;
 
-wire mac_in_vld = in_vld && (row >= 2) && (col >= 2);
+// The streaming path can compute centers after their bottom-right pixel
+// arrives. Top/left padding is handled here; bottom/right padding would need
+// one extra zero row/column or an input skid buffer to avoid dropping AXI data.
+wire mac_in_vld = in_vld && (row >= 1) && (col >= 1);
 wire last_pixel = in_vld && (row == IFM_HEIGHT-1) && (col == IFM_WIDTH-1);
 wire [OUT_ADDR_W-1:0] center_addr = ((row - 1) * IFM_WIDTH) + (col - 1);
 
@@ -64,8 +67,14 @@ initial begin
     $readmemh(WGT_FILE, filter_mem);
 end
 
-reg [287:0] selected_win [0:3];
-reg [287:0] mac_win      [0:3];
+reg [287:0] selected_win0;
+reg [287:0] selected_win1;
+reg [287:0] selected_win2;
+reg [287:0] selected_win3;
+reg [287:0] mac_win0;
+reg [287:0] mac_win1;
+reg [287:0] mac_win2;
+reg [287:0] mac_win3;
 reg [383:0] mac_din;
 
 integer oc;
@@ -75,14 +84,23 @@ integer abs_oc;
 integer filter_idx;
 
 always @(*) begin
+    selected_win0 = 288'd0;
+    selected_win1 = 288'd0;
+    selected_win2 = 288'd0;
+    selected_win3 = 288'd0;
+
     for (oc = 0; oc < 4; oc = oc + 1) begin
-        selected_win[oc] = 288'd0;
         abs_oc = out_group * 4 + oc;
         for (ic = 0; ic < 4; ic = ic + 1) begin
             for (tap = 0; tap < 9; tap = tap + 1) begin
                 if ((ic < IFM_CHANNEL) && (abs_oc < OUT_CHANNEL)) begin
                     filter_idx = abs_oc * FX * FY * IFM_CHANNEL + ic * FX * FY + tap;
-                    selected_win[oc][(ic*9 + tap)*8 +: 8] = filter_mem[filter_idx][7:0];
+                    case (oc)
+                        0: selected_win0[(ic*9 + tap)*8 +: 8] = filter_mem[filter_idx][7:0];
+                        1: selected_win1[(ic*9 + tap)*8 +: 8] = filter_mem[filter_idx][7:0];
+                        2: selected_win2[(ic*9 + tap)*8 +: 8] = filter_mem[filter_idx][7:0];
+                        3: selected_win3[(ic*9 + tap)*8 +: 8] = filter_mem[filter_idx][7:0];
+                    endcase
                 end
             end
         end
@@ -104,32 +122,41 @@ always @(*) begin
     end
 end
 
-wire [21:0] acc_o1 [0:3];
-wire [21:0] acc_o2 [0:3];
-wire        mac_vld[0:3];
+wire [21:0] acc_o1_0;
+wire [21:0] acc_o1_1;
+wire [21:0] acc_o1_2;
+wire [21:0] acc_o1_3;
+wire [21:0] acc_o2_0;
+wire [21:0] acc_o2_1;
+wire [21:0] acc_o2_2;
+wire [21:0] acc_o2_3;
+wire        mac_vld0;
+wire        mac_vld1;
+wire        mac_vld2;
+wire        mac_vld3;
 
 mac_334_2 u_mac_00 (
     .clk(clk), .rstn(rstn), .vld_i(mac_in_vld),
-    .win(mac_win[0]), .din(mac_din),
-    .acc_o1(acc_o1[0]), .acc_o2(acc_o2[0]), .vld_o(mac_vld[0])
+    .win(mac_win0), .din(mac_din),
+    .acc_o1(acc_o1_0), .acc_o2(acc_o2_0), .vld_o(mac_vld0)
 );
 
 mac_334_2 u_mac_01 (
     .clk(clk), .rstn(rstn), .vld_i(mac_in_vld),
-    .win(mac_win[1]), .din(mac_din),
-    .acc_o1(acc_o1[1]), .acc_o2(acc_o2[1]), .vld_o(mac_vld[1])
+    .win(mac_win1), .din(mac_din),
+    .acc_o1(acc_o1_1), .acc_o2(acc_o2_1), .vld_o(mac_vld1)
 );
 
 mac_334_2 u_mac_02 (
     .clk(clk), .rstn(rstn), .vld_i(mac_in_vld),
-    .win(mac_win[2]), .din(mac_din),
-    .acc_o1(acc_o1[2]), .acc_o2(acc_o2[2]), .vld_o(mac_vld[2])
+    .win(mac_win2), .din(mac_din),
+    .acc_o1(acc_o1_2), .acc_o2(acc_o2_2), .vld_o(mac_vld2)
 );
 
 mac_334_2 u_mac_03 (
     .clk(clk), .rstn(rstn), .vld_i(mac_in_vld),
-    .win(mac_win[3]), .din(mac_din),
-    .acc_o1(acc_o1[3]), .acc_o2(acc_o2[3]), .vld_o(mac_vld[3])
+    .win(mac_win3), .din(mac_din),
+    .acc_o1(acc_o1_3), .acc_o2(acc_o2_3), .vld_o(mac_vld3)
 );
 
 function [7:0] relu_quant;
@@ -164,7 +191,10 @@ always @(posedge clk or negedge rstn) begin
         r0_c0 <= 0; r0_c1 <= 0; r0_c2 <= 0;
         r1_c0 <= 0; r1_c1 <= 0; r1_c2 <= 0;
         r2_c0 <= 0; r2_c1 <= 0; r2_c2 <= 0;
-        mac_win[0] <= 0; mac_win[1] <= 0; mac_win[2] <= 0; mac_win[3] <= 0;
+        mac_win0 <= 0;
+        mac_win1 <= 0;
+        mac_win2 <= 0;
+        mac_win3 <= 0;
         out_vld <= 0;
         out_addr <= 0;
         out_data <= 0;
@@ -186,10 +216,10 @@ always @(posedge clk or negedge rstn) begin
             r0_c0 <= 0; r0_c1 <= 0; r0_c2 <= 0;
             r1_c0 <= 0; r1_c1 <= 0; r1_c2 <= 0;
             r2_c0 <= 0; r2_c1 <= 0; r2_c2 <= 0;
-            mac_win[0] <= selected_win[0];
-            mac_win[1] <= selected_win[1];
-            mac_win[2] <= selected_win[2];
-            mac_win[3] <= selected_win[3];
+            mac_win0 <= selected_win0;
+            mac_win1 <= selected_win1;
+            mac_win2 <= selected_win2;
+            mac_win3 <= selected_win3;
             drain_cnt <= 0;
             draining <= 1'b0;
             for (p = 0; p < MAC_LATENCY; p = p + 1) begin
@@ -231,14 +261,14 @@ always @(posedge clk or negedge rstn) begin
                 end
             end
 
-            if (vld_pipe[MAC_LATENCY-1] && mac_vld[0]) begin
+            if (vld_pipe[MAC_LATENCY-1] && mac_vld0) begin
                 out_vld  <= 1'b1;
                 out_addr <= addr_pipe[MAC_LATENCY-1];
                 out_data <= {
-                    relu_quant(acc_o1[3]),
-                    relu_quant(acc_o1[2]),
-                    relu_quant(acc_o1[1]),
-                    relu_quant(acc_o1[0])
+                    relu_quant(acc_o1_3),
+                    relu_quant(acc_o1_2),
+                    relu_quant(acc_o1_1),
+                    relu_quant(acc_o1_0)
                 };
             end
 
