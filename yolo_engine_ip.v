@@ -106,6 +106,8 @@
 	wire [31:0] ctrl_reg3;
 	wire        network_done;
 	wire        network_done_led;
+    wire [AXI_WIDTH_DA-1:0] read_data_unused;
+    wire                    read_data_vld_unused;
 	
 // Instantiation of Axi Bus Interface S00_AXI
 	yolo_engine_axi # ( 
@@ -153,8 +155,8 @@
     )
     u_yolo_engine
     (
-        .clk(clk),
-        .rstn(rstn),
+        .clk(s00_axi_aclk),
+        .rstn(s00_axi_aresetn),
            
         .i_ctrl_reg0(ctrl_reg0), // network_start // {debug_big(1), debug_buf_select(16), debug_buf_addr(9)}
         .i_ctrl_reg1(ctrl_reg1), // Read_address (INPUT)
@@ -214,7 +216,9 @@
         .M_BUSER	(		         ),
         
         .network_done    (network_done    ),
-        .network_done_led(network_done_led)
+        .network_done_led(network_done_led),
+        .read_data       (read_data_unused),
+        .read_data_vld   (read_data_vld_unused)
     );
 
 	// User logic ends

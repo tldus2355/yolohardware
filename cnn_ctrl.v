@@ -22,14 +22,9 @@ o_data_count,
 o_end_frame
 );
 
-parameter W_SIZE  = 9;					
-// 인덱스를 저장할 변수의 비트 수
-// 256 * 256 칸 탐색 => 9비트면 0~255의 정수 인덱스 표현 가능
-
-parameter W_FRAME_SIZE  = 2 * W_SIZE + 1;
-// 한 프레임 픽셀 수 256 * 256를 담는데 필요한 비트 수. 안전빵을 위해 + 1한 것. 
-parameter W_DELAY = 9;
-// gemini 피셜 W_size와 보통 맞춘다고 함
+parameter W_SIZE  = 12;					// Max 4K QHD (3840x1920).
+parameter W_FRAME_SIZE  = 2 * W_SIZE + 1;	// Max 4K QHD (3840x1920).
+parameter W_DELAY = 12;
 
 input clk, rstn;
 input [W_SIZE-1 :0] q_width;

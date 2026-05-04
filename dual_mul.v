@@ -8,7 +8,7 @@ module dual_mul(
     output[15:0] y1,
     output[15:0] y2
 );
-`include "define.v"
+`include "user_define_h.v"
 
 `ifdef FPGA     
     reg [4:0] x1_sign_delay = 5'b0; 
