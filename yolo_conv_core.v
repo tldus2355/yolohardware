@@ -122,41 +122,37 @@ always @(*) begin
     end
 end
 
-wire [21:0] acc_o1_0;
-wire [21:0] acc_o1_1;
-wire [21:0] acc_o1_2;
-wire [21:0] acc_o1_3;
-wire [21:0] acc_o2_0;
-wire [21:0] acc_o2_1;
-wire [21:0] acc_o2_2;
-wire [21:0] acc_o2_3;
+wire [21:0] acc_o0;
+wire [21:0] acc_o1;
+wire [21:0] acc_o2;
+wire [21:0] acc_o3;
 wire        mac_vld0;
 wire        mac_vld1;
 wire        mac_vld2;
 wire        mac_vld3;
 
-mac_334_2 u_mac_00 (
+mac_334_1 u_mac_00 (
     .clk(clk), .rstn(rstn), .vld_i(mac_in_vld),
     .win(mac_win0), .din(mac_din),
-    .acc_o1(acc_o1_0), .acc_o2(acc_o2_0), .vld_o(mac_vld0)
+    .acc_o(acc_o0), .vld_o(mac_vld0)
 );
 
-mac_334_2 u_mac_01 (
+mac_334_1 u_mac_01 (
     .clk(clk), .rstn(rstn), .vld_i(mac_in_vld),
     .win(mac_win1), .din(mac_din),
-    .acc_o1(acc_o1_1), .acc_o2(acc_o2_1), .vld_o(mac_vld1)
+    .acc_o(acc_o1), .vld_o(mac_vld1)
 );
 
-mac_334_2 u_mac_02 (
+mac_334_1 u_mac_02 (
     .clk(clk), .rstn(rstn), .vld_i(mac_in_vld),
     .win(mac_win2), .din(mac_din),
-    .acc_o1(acc_o1_2), .acc_o2(acc_o2_2), .vld_o(mac_vld2)
+    .acc_o(acc_o2), .vld_o(mac_vld2)
 );
 
-mac_334_2 u_mac_03 (
+mac_334_1 u_mac_03 (
     .clk(clk), .rstn(rstn), .vld_i(mac_in_vld),
     .win(mac_win3), .din(mac_din),
-    .acc_o1(acc_o1_3), .acc_o2(acc_o2_3), .vld_o(mac_vld3)
+    .acc_o(acc_o3), .vld_o(mac_vld3)
 );
 
 function [7:0] relu_quant;
@@ -265,10 +261,10 @@ always @(posedge clk or negedge rstn) begin
                 out_vld  <= 1'b1;
                 out_addr <= addr_pipe[MAC_LATENCY-1];
                 out_data <= {
-                    relu_quant(acc_o1_3),
-                    relu_quant(acc_o1_2),
-                    relu_quant(acc_o1_1),
-                    relu_quant(acc_o1_0)
+                    relu_quant(acc_o3),
+                    relu_quant(acc_o2),
+                    relu_quant(acc_o1),
+                    relu_quant(acc_o0)
                 };
             end
 
